@@ -7,8 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Um envio novo cancela a rodada anterior só em pull requests. Na principal, toda rodada termina.
 concurrency:
-  group: testes-${{ github.ref }}
+  group: testes-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
