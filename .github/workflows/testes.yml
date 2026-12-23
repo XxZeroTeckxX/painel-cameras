@@ -1,0 +1,53 @@
+name: Testes
+
+# Os testes usam rede e comandos simulados: não precisam de câmera nem de Tailscale.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: ${{ matrix.nome }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: Windows, sistema: windows-latest, node: 22 }
+          - { nome: Windows, sistema: windows-latest, node: 26 }
+          - { nome: Linux, sistema: ubuntu-latest, node: 26 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Sintaxe do JavaScript
+        shell: bash
+        run: git ls-files -z '*.js' | xargs -0 -n 1 node --check
+
+      - name: Sintaxe do PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $erros = $null
+          $arquivo = (Resolve-Path 'Gerenciar.ps1').Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($arquivo, [ref]$null, [ref]$erros)
+          $erros | ForEach-Object { Write-Output $_.Message }
+          exit $erros.Count
+
+      - name: Testes
+        run: npm test
