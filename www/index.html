@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f15">
+  <!-- Modo claro/escuro escolhido neste aparelho: aplicado antes de desenhar (sem piscar) -->
+  <script>
+    try {
+      if (localStorage.getItem('cameras-tema') === 'claro') {
+        document.documentElement.dataset.tema = 'claro';
+        document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+      }
+    } catch (e) { /* sem armazenamento: modo escuro */ }
+  </script>
+  <!-- Ao mudar o painel, aumente a versao (aqui e no app.js?v=): telas abertas recarregam sozinhas -->
+  <meta name="app-version" content="1.0.0">
+  <!-- App instalavel (PWA): manifesto + icones + service worker (sw.js, so no endereco https) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Câmeras">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Câmeras</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* Fonte arredondada (Nunito, licenca livre: fonts/NUNITO-OFL.txt), guardada no painel:
+       igual em PC e celular, sem precisar de internet */
+    @font-face {
+      font-family: "Nunito";
+      src: url("fonts/nunito-latin.woff2") format("woff2");
+      font-weight: 200 1000;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Cores. Escuro (padrao): neon, com brilho curto (contorno nitido, nada "borrado").
+       Claro (botao sol/lua): branco neon vira grafite, sem brilho; vermelho, ciano e amarelo
+       mais fortes para ter contraste no fundo branco. Pontos de status e nomes sobre o video
+       sao iguais nos dois modos (ficam sobre a imagem). */
+    :root {
+      color-scheme: dark;
+      --bg: #06080b;
+      --panel: #0b0f15;
+      --line: rgba(255, 255, 255, .11);
+      --line-strong: rgba(255, 255, 255, .26);
+      --btn: rgba(255, 255, 255, .035);
+      --btn-hover: rgba(255, 255, 255, .085);
+      --tile-shadow: 0 2px 12px rgba(0, 0, 0, .45);
+
+      --white: #f4f8ff;
+      --white-glow: 0 0 1px rgba(214, 232, 255, .9), 0 0 8px rgba(150, 190, 255, .35);
+      /* simbolos: miolo na cor do icone, contorno num tom mais claro (como tubo de neon) e brilho
+         em 3 camadas (fio nitido + halo curto + halo largo e fraco) */
+      --white-glow-f: drop-shadow(0 0 .8px rgba(225, 238, 255, 1)) drop-shadow(0 0 3px rgba(160, 200, 255, .75)) drop-shadow(0 0 8px rgba(120, 170, 255, .4));
+      --red: #ff2e5b;
+      --red-glow: 0 0 1px rgba(255, 46, 91, 1), 0 0 9px rgba(255, 46, 91, .55);
+      --cyan: #19f0ff;
+      --cyan-rgb: 25, 240, 255;
+      --cyan-edge: #8ef9ff;
+      --cyan-glow-f: drop-shadow(0 0 .8px rgba(25, 240, 255, 1)) drop-shadow(0 0 3px rgba(25, 240, 255, .8)) drop-shadow(0 0 8px rgba(25, 240, 255, .45));
+      --lilac: #a99bff;
+      --lilac-edge: #e3ddff;
+      --lilac-glow-f: drop-shadow(0 0 .8px rgba(169, 155, 255, 1)) drop-shadow(0 0 3px rgba(150, 130, 255, .8)) drop-shadow(0 0 8px rgba(140, 120, 255, .45));
+      --sun-glow-f: drop-shadow(0 0 1.5px rgba(255, 190, 0, .8)) drop-shadow(0 0 6px rgba(255, 190, 0, .4));
+      --theme-btn-bg: rgba(169, 155, 255, .06);
+      --theme-btn-line: rgba(169, 155, 255, .32);
+      --eye-btn-bg: rgba(255, 46, 91, .07);
+      --eye-btn-line: rgba(255, 46, 91, .45);
+
+      /* status das cameras (neon, sobre a imagem) */
+      --live: #2bff88;
+      --wait: #ffe81a;
+      --err: #ff2e5b;
+      --gap: 6px;
+    }
+    :root[data-tema="claro"] {
+      color-scheme: light;
+      --bg: #eceff4;
+      --panel: #ffffff;
+      --line: rgba(15, 23, 42, .14);
+      --line-strong: rgba(15, 23, 42, .32);
+      --btn: rgba(15, 23, 42, .03);
+      --btn-hover: rgba(15, 23, 42, .075);
+      --tile-shadow: 0 1px 5px rgba(15, 23, 42, .22);
+
+      --white: #1a1f27;            /* grafite */
+      --white-glow: none;
+      --white-glow-f: none;
+      --red: #e0002f;
+      --red-glow: none;
+      --cyan: #0091b3;
+      --cyan-rgb: 0, 145, 179;
+      --cyan-edge: #006f8a;          /* no claro o contorno e mais escuro: define a borda no branco */
+      --cyan-glow-f: drop-shadow(0 0 2px rgba(0, 190, 230, .45));
+      --theme-btn-bg: rgba(255, 196, 0, .16);
+      --theme-btn-line: rgba(224, 150, 0, .6);
+      --eye-btn-bg: rgba(224, 0, 47, .05);
+      --eye-btn-line: rgba(224, 0, 47, .5);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--white);
+      font: 500 15px/1.3 "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent; }
+    body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+      transition: background-color .2s; }
+    /* Icones em 24 px = tamanho em que foram desenhados (viewBox 24): tracos sem reescala.
+       Botoes de 40 px com borda de 1 px: o icone fica a 7 px exatos da borda, e a largura do
+       olho+numero e inteira, entao nada cai "entre dois pixels" (contorno borrado). */
+    svg.ic { width: 24px; height: 24px; flex: none; display: block; fill: none; stroke: currentColor;
+      stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ------------------------------------------------------------ barra de cima
+       esquerda: data/hora e "ao vivo"; direita: olho, sol/lua, estrela, tela cheia */
+    header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top));
+      padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+      background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap;
+      transition: background-color .2s, border-color .2s; }
+    /* sem overflow:hidden aqui nem nos textos: o corte "recortava" o brilho neon em retangulo.
+       O que nao cabe em tela estreita sai pelas regras de largura mais abaixo (testado 280-2560 px). */
+    header .info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    /* espaco de 8 px entre os botoes: com escala de 125%/150% do Windows e telas de celular
+       com densidade 2,625 os botoes continuam caindo em pixel inteiro (icone nitido) */
+    header .tools { display: flex; align-items: center; gap: 8px; flex: none; }
+    .neon { color: var(--white); text-shadow: var(--white-glow); font-variant-numeric: tabular-nums;
+      transition: color .2s; }
+    #clock { font-weight: 700; font-size: 16px; letter-spacing: .2px; }
+    #clock .hora { font-weight: 800; margin-left: 6px; }
+    #summary { font-weight: 700; padding-left: 10px; border-left: 1px solid var(--line); }
+
+    /* botoes e o olho: mesma altura, cantos arredondados, borda fina */
+    .ctl { height: 40px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 0 7px; border-radius: 12px; border: 1px solid var(--line); background: var(--btn);
+      color: var(--white); font: inherit; font-weight: 700; flex: none;
+      transition: background-color .2s, border-color .2s, box-shadow .2s, color .2s; }
+    header button { cursor: pointer; }
+    header button:hover { background: var(--btn-hover); border-color: var(--line-strong); }
+    header button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .ic-white { color: var(--white); filter: var(--white-glow-f); }
+    #back { padding: 0 12px 0 6px; text-shadow: var(--white-glow); }
+
+    /* olho: quantos aparelhos estao vendo agora (app.js; some se o servidor nao responder).
+       Borda vermelha como a da lua/sol. Fonte de 16,67 px = algarismo de 10 px exatos (largura
+       inteira para qualquer quantidade de digitos).
+       Alinhamento medido NA IMAGEM (tinta desenhada, nao a caixa do elemento), densidades 1x a 3x,
+       nos dois modos: o algarismo ficava ~1 px acima do centro do olho; translateY(.8px) zera a
+       diferenca (media ~0,1 px; o resto e a grade de pixels da tela). As margens 9/10 compensam
+       o vazio interno do desenho do olho (tinta a mesma distancia da borda dos dois lados) e
+       mantem a largura inteira (60 px; 56 px no celular). */
+    #viewers { cursor: default; gap: 5px; padding: 0 10px 0 9px; background: var(--eye-btn-bg); border-color: var(--eye-btn-line); }
+    #viewers b { display: block; line-height: 1; transform: translateY(.8px);
+      color: var(--red); text-shadow: var(--red-glow); font-weight: 800; font-size: calc(50px / 3);
+      font-variant-numeric: tabular-nums; min-width: 10px; text-align: center; }
+
+    /* modo claro/escuro: lua azul-lilas no escuro; no claro o botao fica amarelo com o sol */
+    #theme { background: var(--theme-btn-bg); border-color: var(--theme-btn-line); }
+    #theme .moon { color: var(--lilac); filter: var(--lilac-glow-f); }
+    #theme .moon path { stroke: var(--lilac-edge); }
+    #theme .sun { display: none; color: #ffc400; filter: var(--sun-glow-f); }
+    :root[data-tema="claro"] #theme .sun { display: block; }
+    :root[data-tema="claro"] #theme .moon { display: none; }
+
+    /* Aprimorar (estrela ciano de 8 pontas): desligado = borda ciano fraca (como lua e olho);
+       ligado = botao aceso em ciano */
+    #enhance { border-color: rgba(var(--cyan-rgb), .32); background: rgba(var(--cyan-rgb), .05); }
+    #enhance .ic { color: var(--cyan); filter: var(--cyan-glow-f); }
+    #enhance .ic path { stroke: var(--cyan-edge); stroke-width: .6; } /* pontas finas: contorno fino */
+    #enhance[aria-pressed="true"] { border-color: rgba(var(--cyan-rgb), .7); background: rgba(var(--cyan-rgb), .13);
+      box-shadow: 0 0 9px rgba(var(--cyan-rgb), .35); }
+
+    /* tela estreita (medido de 320 a 430 px): saem, nesta ordem, o ano, o texto "ao vivo",
+       os segundos e, so abaixo de 340 px, o "x/n" (os pontos de cada camera ja mostram isso) */
+    @media (max-width: 560px) { #clock .ano { display: none; } }
+    @media (max-width: 430px) {
+      header { gap: 8px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+      header .info { gap: 8px; }
+      #summary { padding-left: 8px; }
+      #summary .txt { display: none; }
+      #clock { font-size: 15px; }
+      .ctl { padding: 0 5px; }
+      #viewers { padding: 0 8px 0 7px; }
+    }
+    @media (max-width: 370px) { #clock .seg { display: none; } }
+    @media (max-width: 340px) { #summary { display: none; } }
+    @media (max-width: 300px) { #clock .data { display: none; } }
+    /* camera ampliada em tela estreita: o botao "Todas" entra na barra e a data e a
+       hora invadiam os icones. O app.js (ajustaBarra) tira so o que nao cabe, nesta ordem: o
+       "x/n", os segundos, a data, a hora e, por ultimo, o texto "Todas" (a seta fica). Os icones
+       ficam sempre. Fora do modo ampliado nada muda. */
+    header.sem-resumo #summary { display: none; }
+    /* com uma camera ampliada as outras param de transmitir, entao o "x/n ao vivo" mostraria
+       "1/n" (enganoso): some em qualquer tela nesse modo */
+    body.focus #summary { display: none; }
+    header.sem-seg #clock .seg { display: none; }
+    header.sem-data #clock .data, header.sem-data #clock .ano { display: none; }
+    header.sem-data #clock .hora { margin-left: 0; }
+    header.sem-hora #clock { display: none; }
+    header.sem-todas #back span { display: none; }
+    header.sem-todas #back { padding: 0 7px; }
+
+    /* ------------------------------------------------------------ cameras */
+    main { flex: 1; min-height: 0; padding: var(--gap);
+      padding-bottom: max(var(--gap), env(safe-area-inset-bottom)); overflow: hidden; }
+    body.scroll main { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+    /* Linhas justificadas: o app.js decide quantas cameras por linha e a largura de cada uma.
+       As de melhor desempenho ficam nas linhas de cima (maiores). */
+    #grid { display: flex; flex-direction: column; justify-content: center; align-items: center;
+      gap: var(--gap); min-height: 100%; }
+    body.scroll #grid { justify-content: flex-start; }
+    .row { display: flex; justify-content: center; gap: var(--gap); }
+
+    .tile { position: relative; flex: none; width: 480px; aspect-ratio: 16 / 9;
+      margin: 0; background: #000; border-radius: 10px; overflow: hidden; cursor: zoom-in;
+      outline: 1px solid var(--line); outline-offset: -1px; box-shadow: var(--tile-shadow); }
+    body.focus .tile { cursor: zoom-out; }
+    .tile camera-view { display: block; width: 100%; height: 100%; }
+    .tile video { width: 100%; height: 100%; background: #000; object-fit: contain; }
+    /* Aprimorar (desligado ao abrir; botao da estrela ou tecla A liga). Cada camera recebe o
+       filtro de dia ou de noite, conforme a propria imagem (app.js marca data-luz na camera).
+       Sem nitidez: ela realcava o grao do chao e estourava bordas brancas a noite.
+       Rodam na placa de video. No iPhone/iPad/Safari, versao simples so com CSS. */
+    body.aprimorar .tile[data-luz="noite"] video { filter: url(#noite); }
+    body.aprimorar .tile[data-luz="dia"] video { filter: url(#dia) saturate(1.05); }
+    body.aprimorar.so-cor .tile[data-luz="noite"] video { filter: brightness(1.05) contrast(0.98); }
+    body.aprimorar.so-cor .tile[data-luz="dia"] video { filter: contrast(1.03) saturate(1.05); }
+
+    /* nome e status sobre o video: branco neon e pontos neon, com contorno escuro fino para
+       continuarem legiveis sobre imagem clara (dia). Sem animacao (nada pisca). */
+    figcaption { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center;
+      gap: 8px; padding: 8px 12px; pointer-events: none;
+      background: linear-gradient(rgba(0, 0, 0, .65), rgba(0, 0, 0, 0)); }
+    /* o nome longo e cortado com "..." em camera pequena; a folga (padding com margem negativa)
+       deixa o brilho inteiro dentro da area de corte, sem formar retangulo */
+    figcaption .name { color: #f4f8ff; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 10px 8px; margin: -10px -8px;
+      text-shadow: 0 0 1px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9), 0 0 8px rgba(150, 190, 255, .4); }
+    figcaption .state { font-size: 12px; font-weight: 800; white-space: nowrap; color: var(--wait);
+      text-shadow: 0 0 1px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9), 0 0 7px rgba(255, 232, 26, .45); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--wait);
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5), 0 0 7px var(--wait); }
+    .tile[data-status="live"] .dot { background: var(--live); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5), 0 0 7px var(--live); }
+    .tile[data-status="error"] .dot { background: var(--err); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .5), 0 0 7px var(--err); }
+    .tile[data-status="live"] .state { display: none; }
+    .tile[data-status="error"] .state { color: var(--err);
+      text-shadow: 0 0 1px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9), 0 0 7px rgba(255, 46, 91, .5); }
+
+    /* tela cheia de cada camera */
+    .fs { position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px; display: grid; place-items: center;
+      padding: 0; border-radius: 11px; border: 1px solid rgba(255, 255, 255, .24); background: rgba(0, 0, 0, .55);
+      color: #f4f8ff; cursor: pointer; opacity: 0; transition: opacity .15s, background-color .15s; }
+    .fs .ic { filter: drop-shadow(0 0 .8px rgba(225, 238, 255, 1)) drop-shadow(0 0 3px rgba(160, 200, 255, .75)) drop-shadow(0 0 8px rgba(120, 170, 255, .4)); }
+    .fs:hover { background: rgba(0, 0, 0, .72); }
+    .tile:hover .fs, .tile:focus-within .fs { opacity: 1; }
+    @media (hover: none) { .fs { opacity: .85; } }
+    /* camera escolhida pelo teclado/controle remoto */
+    .tile:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px;
+      box-shadow: 0 0 12px rgba(var(--cyan-rgb), .4); }
+    /* tela de toque: botoes maiores (alvo de dedo) */
+    @media (pointer: coarse) {
+      .ctl { height: 40px; min-width: 40px; }
+      .fs { width: 44px; height: 44px; }
+    }
+    .tile:fullscreen { border-radius: 0; width: 100%; aspect-ratio: auto; outline: none; }
+  </style>
+</head>
+<body>
+  <!-- Curvas de tom do "Aprimorar" (entrada 0..1 em 10 passos -> saida).
+       noite: clareia um pouco as sombras, leve contraste nos meios e "freia" os brancos
+              (nada novo estoura e o grao da imagem fica igual ao original)
+       dia:   contraste bem leve -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="noite" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 0.1 0.22 0.345 0.465 0.575 0.68 0.775 0.86 0.935 1"/>
+        <feFuncG type="table" tableValues="0 0.1 0.22 0.345 0.465 0.575 0.68 0.775 0.86 0.935 1"/>
+        <feFuncB type="table" tableValues="0 0.1 0.22 0.345 0.465 0.575 0.68 0.775 0.86 0.935 1"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="dia" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 0.09 0.185 0.29 0.395 0.5 0.605 0.71 0.815 0.91 1"/>
+        <feFuncG type="table" tableValues="0 0.09 0.185 0.29 0.395 0.5 0.605 0.71 0.815 0.91 1"/>
+        <feFuncB type="table" tableValues="0 0.09 0.185 0.29 0.395 0.5 0.605 0.71 0.815 0.91 1"/>
+      </feComponentTransfer>
+    </filter>
+  </svg>
+  <header>
+    <div class="info">
+      <button id="back" class="ctl" hidden title="Voltar para todas as câmeras (Esc)">
+        <svg class="ic ic-white" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" stroke-width="2.4"/></svg>
+        <span>Todas</span>
+      </button>
+      <span id="clock" class="neon"><span class="data"></span><span class="ano"></span><span class="hora"><span class="hm"></span><span class="seg"></span></span></span>
+      <span id="summary" class="neon"><span class="n"></span><span class="txt"> ao vivo</span></span>
+    </div>
+    <div class="tools">
+      <span id="viewers" class="ctl" hidden title="Aparelhos vendo as câmeras agora">
+        <svg class="ic ic-white" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke-width="2"/><circle cx="12" cy="12" r="3.1" fill="currentColor" stroke="none"/></svg>
+        <b>1</b>
+      </span>
+      <button id="theme" class="ctl" title="Modo escuro: clique para o modo claro" aria-label="Modo claro" aria-pressed="false">
+        <svg class="ic moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path transform="translate(1.7 -1.7)" d="M19.81 14.29A8.5 8.5 0 1 1 9.71 4.19 7.2 7.2 0 1 0 19.81 14.29Z" fill="currentColor" stroke-width="1.2"/></svg>
+        <svg class="ic sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.3" fill="currentColor" stroke="#d98a00" stroke-width="1.2"/><path d="M12 2.6v2.1M12 19.3v2.1M5.35 5.35l1.5 1.5M17.15 17.15l1.5 1.5M2.6 12h2.1M19.3 12h2.1M5.35 18.65l1.5-1.5M17.15 6.85l1.5-1.5" stroke="#eba200" stroke-width="2.2"/></svg>
+      </button>
+      <button id="enhance" class="ctl" title="Aprimorar imagem: desligado (A)" aria-label="Aprimorar imagem" aria-pressed="false">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 1.5 12.73 10.24 16.81 7.19 13.76 11.27 22.5 12 13.76 12.73 16.81 16.81 12.73 13.76 12 22.5 11.27 13.76 7.19 16.81 10.24 12.73 1.5 12 10.24 11.27 7.19 7.19 11.27 10.24Z" fill="currentColor" stroke-width=".6"/></svg>
+      </button>
+      <button id="fullscreen" class="ctl" title="Tela cheia (F)" aria-label="Tela cheia">
+        <svg class="ic ic-white" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" stroke-width="2.6"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <div id="grid"></div>
+  </main>
+  <script type="module" src="app.js?v=1.0.0"></script>
+</body>
+</html>

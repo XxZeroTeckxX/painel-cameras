@@ -1,0 +1,69 @@
+# Copie para config/go2rtc.yaml. As variaveis ${...} vem do .env (carregado pelo launcher.js).
+
+log:
+  level: info
+
+api:
+  # O go2rtc escuta so neste PC. A rede e atendida pelo porteiro (service/proxy.js), que so
+  # deixa assistir cameras cadastradas.
+  listen: "127.0.0.1:1984"
+  static_dir: "www"
+  # So as rotas que o painel usa: nada de adicionar fontes ou editar a configuracao pela rede.
+  allow_paths:
+    - "/"
+    - "/api/ws"
+    - "/api/hls/playlist.m3u8"
+    - "/api/hls/segment.ts"
+    - "/api/hls/init.mp4"
+    - "/api/hls/segment.m4s"
+
+rtsp:
+  listen: "127.0.0.1:8554"
+
+webrtc:
+  listen: ":8555"
+
+ffmpeg:
+  bin: "bin/ffmpeg.exe"
+  # Entrada das conversoes: tolera 20 s sem dados (a fonte aguenta 15 s de solucos do Wi-Fi).
+  rtsp15: "-fflags nobuffer -flags low_delay -timeout 20000000 -user_agent go2rtc/ffmpeg -rtsp_flags prefer_tcp -i {input}"
+
+exec:
+  # Unicos programas que as fontes exec: podem executar
+  allow_paths:
+    - "bin/ffmpeg.exe"
+    - "bin/node.exe"
+
+# Cameras sempre conectadas: o video aparece na hora ao abrir o painel.
+preload:
+  camera_1: "video"
+  camera_1_max: "video"
+  camera_2: "video"
+  camera_3: "video"
+  camera_3_max: "video"
+
+# Tres fluxos por camera:
+#   <id>_src  original, sem conversao
+#   <id>      versao LEVE: 720p, quadro-chave a cada 2 s, para celular, TV e outros aparelhos
+#   <id>_max  versao MAXIMA: resolucao original, so para o navegador deste PC
+# As conversoes usam a placa de video (#hardware) e qualidade constante (-cq).
+streams:
+  # Camera H.265, que navegador e celular nao tocam bem: as duas versoes sao convertidas.
+  camera_1_src:
+    - "${CAMERA_1_URL}#media=video#timeout=15"
+  camera_1:
+    - "ffmpeg:camera_1_src#input=rtsp15#video=h264#width=1280#height=720#hardware#raw=-fps_mode passthrough -enc_time_base demux -forced-idr 1 -force_key_frames expr:gte(t,n_forced*2) -rc vbr -cq 23 -b:v 0 -maxrate 2500k -bufsize 5000k"
+  camera_1_max:
+    - "ffmpeg:camera_1_src#input=rtsp15#video=h264#hardware#raw=-fps_mode passthrough -enc_time_base demux -forced-idr 1 -force_key_frames expr:gte(t,n_forced*1) -rc vbr -cq 16 -b:v 0 -maxrate 12000k -bufsize 24000k"
+
+  # Camera ja em H.264 720p: o original serve para todos, sem conversao.
+  camera_2:
+    - "${CAMERA_2_URL}#media=video#timeout=15"
+
+  # Camera V380, sem RTSP: a ponte em Node.js entrega o video.
+  camera_3_src:
+    - "exec:bin/node.exe v380/v380-bridge.js {output}"
+  camera_3:
+    - "ffmpeg:camera_3_src#input=rtsp15#video=h264#hardware#raw=-r 25 -forced-idr 1 -force_key_frames expr:gte(t,n_forced*2) -rc vbr -cq 23 -b:v 0 -maxrate 1500k -bufsize 3000k"
+  camera_3_max:
+    - "ffmpeg:camera_3_src#input=rtsp15#video=h264#hardware#raw=-r 25 -forced-idr 1 -force_key_frames expr:gte(t,n_forced*2) -rc vbr -cq 20 -b:v 0 -maxrate 12000k -bufsize 24000k"

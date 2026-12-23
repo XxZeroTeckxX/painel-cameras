@@ -1,0 +1,11 @@
+{
+  "name": "painel-cameras",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painel ao vivo que unifica câmeras de modelos diferentes, com conversão por GPU, PWA e acesso remoto privado",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "_ajuda": "De tempos em tempos confere se cada camera transmite. Se uma falhar, procura na rede se ela mudou de IP (pelo MAC, pela descoberta V380 ou testando a URL) e atualiza o .env. 'env' = variavel do .env com o IP ou a URL.",
+  "intervalo_minutos": 60,
+  "primeira_verificacao_minutos": 3,
+  "cameras": [
+    { "id": "camera_1", "env": "CAMERA_1_URL" },
+    { "id": "camera_2", "env": "CAMERA_2_URL" },
+    { "id": "camera_3", "env": "V380_ADDR", "tipo": "v380", "porta": 8800, "v380_id": "00000000" }
+  ]
+}

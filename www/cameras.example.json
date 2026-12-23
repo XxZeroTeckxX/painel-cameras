@@ -1,0 +1,5 @@
+[
+  { "id": "camera_1", "nome": "Câmera 1", "fixo": 1, "max": "camera_1_max" },
+  { "id": "camera_2", "nome": "Câmera 2" },
+  { "id": "camera_3", "nome": "Câmera 3", "max": "camera_3_max" }
+]

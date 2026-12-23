@@ -1,0 +1,30 @@
+# Segredos e configuração da casa: nunca versionar
+.env
+.env.*
+!.env.example
+*.pass
+*.pem
+*.key
+*.crt
+config/tls/
+config/go2rtc.yaml
+config/monitor.json
+config/monitor-estado.json
+config/parado
+www/cameras.json
+www/status.json
+
+# Programas baixados, registros e imagens das câmeras
+bin/
+logs/
+analises/
+*.log
+*.jpg
+*.jpeg
+*.mp4
+*.zip
+
+node_modules/
+.vscode/
+Thumbs.db
+Desktop.ini
