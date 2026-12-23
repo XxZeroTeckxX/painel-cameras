@@ -1,5 +1,11 @@
 # Painel de câmeras
 
+[![Testes](https://github.com/XxZeroTeckxX/painel-cameras/actions/workflows/testes.yml/badge.svg?branch=main)](https://github.com/XxZeroTeckxX/painel-cameras/actions/workflows/testes.yml)
+[![Varredura de segredos](https://github.com/XxZeroTeckxX/painel-cameras/actions/workflows/segredos.yml/badge.svg?branch=main)](https://github.com/XxZeroTeckxX/painel-cameras/actions/workflows/segredos.yml)
+[![Versão](https://img.shields.io/github/v/release/XxZeroTeckxX/painel-cameras?label=vers%C3%A3o&color=blue)](https://github.com/XxZeroTeckxX/painel-cameras/releases/latest)
+![Node.js 22 ou mais novo](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
+![Sem dependências do npm](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-brightgreen)
+
 Um painel ao vivo que reúne câmeras de marcas e protocolos diferentes na mesma tela. Abre no
 navegador do computador, da TV e do celular, e pode ser instalado como aplicativo.
 
@@ -65,6 +71,8 @@ Todo o serviço usa só a biblioteca padrão do Node.js, sem nenhum pacote do np
 - Na dúvida sobre a conta do Tailscale, o acesso remoto fica bloqueado.
 - As senhas ficam só no arquivo `.env`, fora do repositório e protegido pelas permissões do Windows.
 
+Para relatar uma falha em particular, veja [SECURITY.md](SECURITY.md).
+
 ## Testes
 
 ```bash
@@ -72,7 +80,7 @@ npm test
 ```
 
 Os testes usam rede e comandos simulados, então rodam em qualquer sistema com Node.js 22 ou mais
-novo, sem câmera e sem Tailscale.
+novo, sem câmera e sem Tailscale. A cada mudança, o GitHub roda tudo no Windows e no Linux.
 
 ## Instalar
 
